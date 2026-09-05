@@ -50,7 +50,13 @@ jobs:
           sed -i "s/KEY_ALIAS_PLACEHOLDER/${KEY_ALIAS}/" android/keystore/signing.properties
           sed -i "s/KEY_PASSWORD_PLACEHOLDER/${KEY_PASSWORD}/" android/keystore/signing.properties
 
-      - run: cd android && chmod +x ./gradlew && ./gradlew bundleRelease
+      - name: Build release AAB (auto-versioned)
+        run: |
+          cd android
+          chmod +x ./gradlew
+          VC=$(( ${{ github.run_number }} + 100 ))
+          echo "Building with versionCode=${VC} versionName=1.1"
+          ./gradlew -PversionCode=${VC} -PversionName=1.1 bundleRelease
 
       - uses: actions/upload-artifact@v4
         with:
