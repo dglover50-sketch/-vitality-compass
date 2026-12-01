@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { readFile } from "node:fs/promises";
 import { useEffect, useRef, useState } from "react";
 import { submitSignup } from "~/lib/signup";
+import { useIsNativeShell } from "~/lib/platform";
 import FloatingQuotes from "~/components/FloatingQuotes";
 
 const getBusinessName = createServerFn({ method: "GET" }).handler(async () => {
@@ -20,6 +21,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
+  // Monetization is web-only: inside the app shell no purchase path is rendered.
+  const isNativeApp = useIsNativeShell();
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [signupStatus, setSignupStatus] = useState<"idle" | "success" | "error">("idle");
@@ -78,17 +81,33 @@ function Home() {
               </a>
             </NavDropdown>
 
-            {/* Pricing dropdown */}
+            {/* Pricing dropdown — informational inside the app shell, no checkout */}
             <NavDropdown label="Pricing">
-              <Link to="/signup" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
-                Start Free Trial — $19/mo after 7 days
-              </Link>
-              <a href="https://buy.stripe.com/00weVdaKcbMh66K1Az57W05" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
-                Annual Plan ($169/yr)
-              </a>
-              <a href="https://buy.stripe.com/6oUbJ1aKceYtan07YX57W06" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
-                Health Audit ($49)
-              </a>
+              {isNativeApp ? (
+                <>
+                  <span className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700">
+                    Monthly Guidance — $19/mo
+                  </span>
+                  <span className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700">
+                    Annual Plan — $169/yr
+                  </span>
+                  <span className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700">
+                    Health Audit — $49
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Link to="/signup" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
+                    Start Free Trial — $19/mo after 7 days
+                  </Link>
+                  <a href="https://buy.stripe.com/00weVdaKcbMh66K1Az57W05" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
+                    Annual Plan ($169/yr)
+                  </a>
+                  <a href="https://buy.stripe.com/6oUbJ1aKceYtan07YX57W06" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
+                    Health Audit ($49)
+                  </a>
+                </>
+              )}
             </NavDropdown>
 
             {/* Wellness dropdown */}
@@ -385,18 +404,24 @@ function Home() {
                     </li>
                   ))}
                 </ul>
-                <a
-                  href={plan.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`mt-8 block w-full rounded-lg py-3 text-center font-body text-sm font-semibold transition-all ${
-                    plan.featured
-                      ? "bg-teal-700 text-white shadow-sm hover:bg-teal-600 active:bg-teal-800"
-                      : "border border-warm-200 bg-white text-warm-700 hover:border-teal-200 hover:text-teal-700"
-                  }`}
-                >
-                  {plan.cta}
-                </a>
+                {isNativeApp ? (
+                  <p className="mt-8 rounded-lg bg-warm-50 py-3 text-center font-body text-xs text-warm-500">
+                    Plan details shown for information only.
+                  </p>
+                ) : (
+                  <a
+                    href={plan.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`mt-8 block w-full rounded-lg py-3 text-center font-body text-sm font-semibold transition-all ${
+                      plan.featured
+                        ? "bg-teal-700 text-white shadow-sm hover:bg-teal-600 active:bg-teal-800"
+                        : "border border-warm-200 bg-white text-warm-700 hover:border-teal-200 hover:text-teal-700"
+                    }`}
+                  >
+                    {plan.cta}
+                  </a>
+                )}
               </div>
             ))}
           </div>

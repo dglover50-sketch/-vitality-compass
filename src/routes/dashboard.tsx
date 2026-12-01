@@ -1,12 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { loadAssessmentResult, type StoredAssessment } from "~/lib/assessment-store";
+import { useIsNativeShell } from "~/lib/platform";
 
 export const Route = createFileRoute("/dashboard")({
   component: DashboardPage,
 });
 
 function TrialBanner() {
+  // Monetization is web-only: no purchase path is rendered inside the app shell.
+  const isNativeApp = useIsNativeShell();
   const [trial, setTrial] = useState<{ inTrial: boolean; daysRemaining: number } | null>(null);
 
   useEffect(() => {
@@ -43,7 +46,7 @@ function TrialBanner() {
             </p>
           </div>
         </div>
-        {daysLeft <= 2 && (
+        {daysLeft <= 2 && !isNativeApp && (
           <Link
             to="/signup"
             className="rounded-lg bg-teal-700 px-4 py-2 font-body text-xs font-medium text-white hover:bg-teal-600"
@@ -57,6 +60,8 @@ function TrialBanner() {
 }
 
 function DashboardPage() {
+  // Monetization is web-only: no purchase path is rendered inside the app shell.
+  const isNativeApp = useIsNativeShell();
   // The plan the member unlocked in /assessment, read after mount so the page
   // still renders on the server.
   const [saved, setSaved] = useState<StoredAssessment | null>(null);
@@ -195,15 +200,17 @@ function DashboardPage() {
                       </ul>
                     </div>
                   ))}
-                  <Link
-                    to="/signup"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-6 py-3 font-body text-sm font-medium text-white shadow-sm transition-all hover:bg-teal-600"
-                  >
-                    Choose your plan
-                    <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                      <path d="M17 8l4 4m0 0l-4 4m4-4H3" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </Link>
+                  {!isNativeApp && (
+                    <Link
+                      to="/signup"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-6 py-3 font-body text-sm font-medium text-white shadow-sm transition-all hover:bg-teal-600"
+                    >
+                      Choose your plan
+                      <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                        <path d="M17 8l4 4m0 0l-4 4m4-4H3" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </Link>
+                  )}
                 </div>
               ) : (
               <div className="mt-6 rounded-lg bg-warm-50 p-8 text-center">
