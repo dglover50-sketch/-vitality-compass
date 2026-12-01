@@ -1,132 +1,42 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { loadStripe } from "@stripe/stripe-js";
-import { useState, useEffect, useRef } from "react";
-import { startTrial } from "~/lib/stripe-trial";
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "pk_test_placeholder");
+// Stripe-hosted payment links (platform-managed Stripe — no API keys needed)
+const PAYMENT_LINKS = [
+  {
+    name: "Health Audit",
+    price: "$49",
+    period: "one-time",
+    description: "A comprehensive one-time wellness assessment and personalized report.",
+    url: "https://buy.stripe.com/6oUbJ1aKceYtan07YX57W06",
+    featured: false,
+  },
+  {
+    name: "Monthly Guidance",
+    price: "$19",
+    period: "/month",
+    description: "Ongoing personalized wellness guidance with weekly check-ins.",
+    url: "https://buy.stripe.com/8x2bJ16tW6rXan05QP57W04",
+    featured: true,
+  },
+  {
+    name: "Annual Commitment",
+    price: "$169",
+    period: "/year",
+    description: "A full year of personalized wellness guidance — best value.",
+    url: "https://buy.stripe.com/00weVdaKcbMh66K1Az57W05",
+    featured: false,
+  },
+];
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
 });
 
 function SignupPage() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState("");
-  const cardRef = useRef<HTMLDivElement>(null);
-  const cardElementRef = useRef<any>(null);
-
-  // Mount Stripe Elements
-  useEffect(() => {
-    let mounted = true;
-    stripePromise.then((stripe) => {
-      if (!stripe || !mounted || !cardRef.current) return;
-      const elements = stripe.elements();
-      const card = elements.create("card", {
-        style: {
-          base: {
-            fontSize: "16px",
-            fontFamily: '"Inter", system-ui, sans-serif',
-            color: "#44403C",
-            "::placeholder": { color: "#A8A29E" },
-          },
-        },
-      });
-      card.mount(cardRef.current);
-      cardElementRef.current = card;
-    });
-    return () => { mounted = false; };
-  }, []);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-
-    try {
-      const stripe = await stripePromise;
-      if (!stripe || !cardElementRef.current) {
-        throw new Error("Stripe not initialized");
-      }
-
-      // Create payment method from card element
-      const { paymentMethod, error: pmError } = await stripe.createPaymentMethod({
-        type: "card",
-        card: cardElementRef.current,
-        billing_details: { name, email },
-      });
-
-      if (pmError) throw new Error(pmError.message);
-      if (!paymentMethod) throw new Error("Failed to create payment method");
-
-      // Call server function to create trial subscription
-      const result = await startTrial({
-        data: {
-          name,
-          email,
-          paymentMethodId: paymentMethod.id,
-        },
-      });
-
-      setSuccess(true);
-      // Save trial info to sessionStorage for dashboard access
-      sessionStorage.setItem("vc_trial", JSON.stringify({
-        inTrial: true,
-        daysRemaining: 7,
-        trialEnd: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      }));
-    } catch (err: any) {
-      setError(err.message || "Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (success) {
-    return (
-      <div className="min-h-dvh bg-warm-50">
-        <header className="sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
-            <Link to="/" className="flex items-center gap-2.5">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-teal-700 text-xs font-bold text-white shadow-sm">VC</span>
-              <span className="font-heading text-base font-semibold text-warm-900">Vitality Compass</span>
-            </Link>
-          </div>
-        </header>
-
-        <div className="mx-auto max-w-lg px-6 py-16 text-center">
-          <span className="inline-flex size-16 items-center justify-center rounded-2xl bg-teal-100 text-4xl">🎉</span>
-          <h1 className="mt-6 font-heading text-3xl font-bold text-warm-900">Your trial has started!</h1>
-          <p className="mt-4 font-body text-base text-warm-700">
-            You have <strong className="text-teal-700">7 days</strong> of full access to Vitality Compass.
-            Your card will be charged $19 on{" "}
-            {new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.
-          </p>
-          <div className="mt-8 flex flex-col gap-3">
-            <Link
-              to="/dashboard"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-8 py-3 font-body text-base font-medium text-white shadow-sm transition-all hover:bg-teal-600"
-            >
-              Go to Your Dashboard
-              <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </Link>
-            <Link to="/assessment" className="font-body text-sm font-medium text-teal-700 hover:text-teal-600">
-              Take Your Wellness Assessment →
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-dvh bg-warm-50">
+    <div className="min-h-dvh bg-warm-50 pb-safe">
       {/* Navigation */}
-      <header className="sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
+      <header className="pt-safe px-safe sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex size-8 items-center justify-center rounded-lg bg-teal-700 text-xs font-bold text-white shadow-sm">VC</span>
@@ -141,103 +51,74 @@ function SignupPage() {
         <div className="text-center">
           <span className="inline-flex size-12 items-center justify-center rounded-xl bg-teal-50 text-2xl">🧭</span>
           <h1 className="mt-4 font-heading text-2xl font-bold text-warm-900 sm:text-3xl">
-            Start Your Free Trial
+            Choose Your Plan
           </h1>
           <p className="mt-3 font-body text-base text-warm-700">
-            7 days free, then $19/month. Cancel anytime.
+            Simple, science-backed wellness guidance — no fads, no guilt trips.
           </p>
         </div>
 
-        {/* Trial info card */}
-        <div className="mt-6 rounded-xl bg-teal-50 p-4 ring-1 ring-teal-100">
-          <div className="flex items-start gap-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-sm text-white">7</span>
-            <div>
-              <p className="font-heading text-sm font-semibold text-teal-800">What you get:</p>
-              <ul className="mt-1 space-y-1 font-body text-sm text-teal-700">
-                <li>• Full wellness assessment</li>
-                <li>• Personalized nutrition, movement, sleep & mindset plan</li>
-                <li>• Weekly check-ins & plan adjustments</li>
-                <li>• Community chat access</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        {/* Signup form */}
-        <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-          <div>
-            <label className="block font-body text-sm font-medium text-warm-700" htmlFor="name">
-              Full Name
-            </label>
-            <input
-              id="name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              placeholder="Jane Smith"
-              className="mt-1.5 block w-full rounded-lg border border-warm-300 bg-white px-4 py-3 font-body text-sm text-warm-900 placeholder:text-warm-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-            />
-          </div>
-
-          <div>
-            <label className="block font-body text-sm font-medium text-warm-700" htmlFor="email">
-              Email Address
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="jane@example.com"
-              className="mt-1.5 block w-full rounded-lg border border-warm-300 bg-white px-4 py-3 font-body text-sm text-warm-900 placeholder:text-warm-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-            />
-          </div>
-
-          <div>
-            <label className="block font-body text-sm font-medium text-warm-700">
-              Card Details
-            </label>
-            <div
-              ref={cardRef}
-              className="mt-1.5 rounded-lg border border-warm-300 bg-white px-4 py-3"
-            />
-            <p className="mt-1 font-body text-xs text-warm-500">
-              Your card won't be charged until the trial ends. Cancel anytime.
-            </p>
-          </div>
-
-          {error && (
-            <div className="rounded-lg bg-red-50 p-3 font-body text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-6 py-3 font-body text-base font-medium text-white shadow-sm transition-all hover:bg-teal-600 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? (
-              <>
-                <svg className="size-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+        {/* Plan cards */}
+        <div className="mt-8 space-y-4">
+          {PAYMENT_LINKS.map((plan) => (
+            <a
+              key={plan.name}
+              href={plan.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`block rounded-2xl border p-6 transition-all hover:-translate-y-0.5 hover:shadow-lg ${
+                plan.featured
+                  ? "border-teal-500 bg-white ring-2 ring-teal-500/30 shadow-md"
+                  : "border-warm-200 bg-white shadow-sm"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-heading text-lg font-semibold text-warm-900">{plan.name}</h2>
+                    {plan.featured && (
+                      <span className="rounded-full bg-teal-700 px-2.5 py-0.5 text-xs font-medium text-white">
+                        Most Popular
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 font-body text-sm text-warm-600">{plan.description}</p>
+                </div>
+                <div className="text-right">
+                  <span className="font-heading text-2xl font-bold text-warm-900">{plan.price}</span>
+                  <span className="block font-body text-xs text-warm-500">{plan.period}</span>
+                </div>
+              </div>
+              <span
+                className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-lg px-6 py-3 font-body text-base font-medium transition-colors ${
+                  plan.featured
+                    ? "bg-teal-700 text-white hover:bg-teal-600"
+                    : "bg-warm-100 text-warm-900 hover:bg-warm-200"
+                }`}
+              >
+                Buy {plan.name}
+                <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                Creating your trial...
-              </>
-            ) : (
-              "Start Free Trial"
-            )}
-          </button>
+              </span>
+            </a>
+          ))}
+        </div>
 
-          <p className="text-center font-body text-xs text-warm-500">
-            By starting your trial, you agree to our terms. Your card will be charged
-            $19/month after 7 days. Cancel anytime from your dashboard.
-          </p>
-        </form>
+        <p className="mt-8 text-center font-body text-xs text-warm-500">
+          Secure checkout is hosted by Stripe and opens in a new browser window. Come back to the
+          app afterwards — your dashboard is always here. Cancel anytime.
+        </p>
+
+        <Link
+          to="/dashboard"
+          className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg border border-warm-200 bg-white px-6 py-3 font-body text-base font-medium text-warm-700 transition-all hover:border-teal-200 hover:text-teal-700"
+        >
+          Go to your dashboard
+          <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+            <path d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </Link>
       </div>
     </div>
   );

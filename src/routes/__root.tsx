@@ -33,7 +33,11 @@ export const Route = createRootRoute({
     ],
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      {
+        name: "viewport",
+        content:
+          "width=device-width, initial-scale=1, viewport-fit=cover",
+      },
       { name: "theme-color", content: "#0A6E6A" },
       { title: "Vitality Compass — Science-Backed Wellness Guidance" },
       {
@@ -84,6 +88,19 @@ function RootComponent() {
 
 function RootDocument({ children }: { children: ReactNode }) {
   useEffect(() => {
+    // Inside the Capacitor app shell the page is served from the live site, so a
+    // service worker only adds a stale-cache layer between a deploy and the app.
+    const inNativeShell = Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+        .Capacitor?.isNativePlatform?.(),
+    );
+    if (inNativeShell) {
+      void navigator.serviceWorker?.getRegistrations().then((regs) =>
+        regs.forEach((reg) => void reg.unregister()),
+      );
+      return;
+    }
+
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
         // Service worker registration failed — app works without it

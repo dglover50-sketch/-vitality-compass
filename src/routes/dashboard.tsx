@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
+import { loadAssessmentResult, type StoredAssessment } from "~/lib/assessment-store";
 
 export const Route = createFileRoute("/dashboard")({
   component: DashboardPage,
@@ -56,10 +57,40 @@ function TrialBanner() {
 }
 
 function DashboardPage() {
+  // The plan the member unlocked in /assessment, read after mount so the page
+  // still renders on the server.
+  const [saved, setSaved] = useState<StoredAssessment | null>(null);
+
+  useEffect(() => {
+    setSaved(loadAssessmentResult());
+  }, []);
+
+  const pillarCards = [
+    { key: "nutrition", icon: "🥗", title: "Nutrition" },
+    { key: "movement", icon: "🏃", title: "Movement" },
+    { key: "sleep", icon: "😴", title: "Sleep" },
+    { key: "mindset", icon: "🧠", title: "Mindset" },
+  ].map((pillar) => {
+    const score = saved?.pillars.find((p) => p.pillar === pillar.key);
+    return {
+      ...pillar,
+      value: score ? `${score.average.toFixed(1)} / 5` : "Not started",
+      color: score ? (score.flagged ? "text-coral-400" : "text-teal-700") : "text-warm-500",
+    };
+  });
+
+  const progressPercent = saved
+    ? Math.round(
+        (saved.pillars.reduce((sum, p) => sum + p.average, 0) /
+          (saved.pillars.length * 5)) *
+          100,
+      )
+    : 0;
+
   return (
-    <div className="min-h-dvh bg-warm-50">
+    <div className="min-h-dvh bg-warm-50 pb-safe">
       {/* Navigation */}
-      <header className="sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
+      <header className="pt-safe px-safe sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex size-9 items-center justify-center rounded-xl bg-teal-700 text-sm font-bold text-white shadow-sm">
@@ -90,7 +121,7 @@ function DashboardPage() {
         {/* Welcome */}
         <div className="mb-12">
           <h1 className="font-heading text-3xl font-bold text-warm-900 sm:text-4xl">
-            Welcome back
+            {saved ? "Welcome back" : "Welcome"}
           </h1>
           <p className="mt-2 font-body text-lg text-warm-700">
             Your personalized wellness hub — track progress, access your plan, and stay on course.
@@ -100,32 +131,7 @@ function DashboardPage() {
 
         {/* Quick Status Cards */}
         <div className="mb-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              icon: "🥗",
-              title: "Nutrition",
-              value: "Not started",
-              color: "text-warm-500",
-            },
-            {
-              icon: "🏃",
-              title: "Movement",
-              value: "Not started",
-              color: "text-warm-500",
-            },
-            {
-              icon: "😴",
-              title: "Sleep",
-              value: "Not started",
-              color: "text-warm-500",
-            },
-            {
-              icon: "🧠",
-              title: "Mindset",
-              value: "Not started",
-              color: "text-warm-500",
-            },
-          ].map((pillar) => (
+          {pillarCards.map((pillar) => (
             <div
               key={pillar.title}
               className="rounded-xl bg-white p-6 shadow-sm ring-1 ring-warm-200"
@@ -153,8 +159,53 @@ function DashboardPage() {
                 Your Wellness Plan
               </h2>
               <p className="mt-2 font-body text-sm text-warm-500">
-                Complete the assessment to unlock your personalized 4-week plan.
+                {saved
+                  ? "Built from your assessment answers. Adjust it any time with a check-in."
+                  : "Complete the assessment to unlock your personalized 4-week plan."}
               </p>
+              {saved ? (
+                <div className="mt-6 space-y-4">
+                  <div className="rounded-lg bg-brand-gradient p-6 text-white">
+                    <span className="rounded-full bg-white/15 px-3 py-1 font-body text-xs font-medium">
+                      {saved.category}
+                    </span>
+                    <h3 className="mt-3 font-heading text-xl font-semibold">{saved.planTitle}</h3>
+                    {saved.planDescription && (
+                      <p className="mt-2 font-body text-sm text-warm-200">{saved.planDescription}</p>
+                    )}
+                    {saved.timeCommitment && (
+                      <p className="mt-3 font-body text-xs text-warm-200">
+                        {saved.timeCommitment}
+                        {saved.minutesPerDay ? ` · ${saved.minutesPerDay} min/day` : ""}
+                      </p>
+                    )}
+                  </div>
+                  {saved.weeks.map((week) => (
+                    <div key={week.week} className="rounded-lg border border-warm-200 p-4">
+                      <p className="font-heading text-sm font-semibold text-warm-900">
+                        Week {week.week}: {week.focus}
+                      </p>
+                      <ul className="mt-2 space-y-1">
+                        {week.actionItems.map((item, i) => (
+                          <li key={i} className="flex items-start gap-2 font-body text-sm text-warm-700">
+                            <span className="mt-0.5 text-teal-700">•</span>
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  <Link
+                    to="/signup"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-6 py-3 font-body text-sm font-medium text-white shadow-sm transition-all hover:bg-teal-600"
+                  >
+                    Choose your plan
+                    <svg className="size-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                      <path d="M17 8l4 4m0 0l-4 4m4-4H3" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </Link>
+                </div>
+              ) : (
               <div className="mt-6 rounded-lg bg-warm-50 p-8 text-center">
                 <span className="text-4xl">📋</span>
                 <h3 className="mt-4 font-heading text-lg font-semibold text-warm-900">
@@ -174,6 +225,7 @@ function DashboardPage() {
                   </svg>
                 </Link>
               </div>
+              )}
             </div>
 
             {/* Weekly Check-ins Section */}
@@ -198,7 +250,11 @@ function DashboardPage() {
                         Week {week} Check-in
                       </p>
                       <p className="font-body text-xs text-warm-500">
-                        {week === 1 ? "Complete your assessment first" : "Complete previous check-ins first"}
+                        {week === 1
+                          ? saved
+                            ? "Ready when you are"
+                            : "Complete your assessment first"
+                          : "Complete previous check-ins first"}
                       </p>
                     </div>
                     <span className="rounded-full bg-warm-100 px-3 py-1 font-body text-xs font-medium text-warm-500">
@@ -219,10 +275,16 @@ function DashboardPage() {
               </h2>
               <div className="mt-6 text-center">
                 <div className="mx-auto flex size-24 items-center justify-center rounded-full bg-warm-100">
-                  <span className="font-heading text-2xl font-bold text-warm-500">0%</span>
+                  <span className={`font-heading text-2xl font-bold ${saved ? "text-teal-700" : "text-warm-500"}`}>
+                    {progressPercent}%
+                  </span>
                 </div>
                 <p className="mt-4 font-body text-sm text-warm-700">
-                  Complete the assessment<br />to start tracking your progress.
+                  {saved ? (
+                    <>Your current wellness score<br />across the four pillars.</>
+                  ) : (
+                    <>Complete the assessment<br />to start tracking your progress.</>
+                  )}
                 </p>
               </div>
             </div>

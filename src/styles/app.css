@@ -57,8 +57,32 @@
   }
 }
 
+/* ── App-shell safe areas ──
+   Inside the Capacitor Android shell the webview draws edge-to-edge (targetSdk 36),
+   so content would sit under the status and navigation bars. Capacitor 8 injects
+   --safe-area-inset-* on Android; env() covers iOS/PWA. Both resolve to 0 on the web. */
+:root {
+  --vc-safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --vc-safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --vc-safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --vc-safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
 /* ── Component utilities ── */
 @layer utilities {
+  .pt-safe {
+    padding-top: var(--vc-safe-top);
+  }
+
+  .pb-safe {
+    padding-bottom: var(--vc-safe-bottom);
+  }
+
+  .px-safe {
+    padding-left: var(--vc-safe-left);
+    padding-right: var(--vc-safe-right);
+  }
+
   .bg-brand-gradient {
     background: linear-gradient(135deg, #0A6E6A 0%, #07524F 50%, #1B4332 100%);
   }

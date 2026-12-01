@@ -5,9 +5,11 @@ const config: CapacitorConfig = {
   appName: 'Vitality Compass',
   webDir: 'dist',
 
-  // Point to the live server-rendered site
+  // Point to the live server-rendered site. Use the canonical www host directly:
+  // the apex domain answers with a 308 redirect, which only adds a blank hop
+  // inside the webview before the first paint.
   server: {
-    url: 'https://hellovitalitycompass.com',
+    url: 'https://www.hellovitalitycompass.com',
     cleartext: false,
   },
 

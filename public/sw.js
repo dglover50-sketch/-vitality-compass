@@ -1,4 +1,4 @@
-const CACHE_NAME = "vitality-compass-v1";
+const CACHE_NAME = "vitality-compass-v2";
 const ASSETS_TO_CACHE = [
   "/",
   "/manifest.json",
@@ -42,10 +42,9 @@ self.addEventListener("fetch", (event) => {
   // Only handle same-origin requests
   if (url.origin !== self.location.origin) return;
 
-  // Cache-first for static assets (images, fonts, JS, CSS, videos)
+  // Cache-first for media only. Scripts and styles stay network-first (below) so
+  // a deploy is picked up on the next launch instead of being served stale.
   if (
-    request.destination === "style" ||
-    request.destination === "script" ||
     request.destination === "image" ||
     request.destination === "font" ||
     request.destination === "video" ||

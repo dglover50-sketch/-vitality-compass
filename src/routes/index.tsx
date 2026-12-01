@@ -42,7 +42,7 @@ function Home() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col">
+    <div className="relative flex min-h-dvh flex-col pb-safe">
       {/* ── Full-page backdrop image ── */}
       <div className="pointer-events-none fixed inset-0">
         <img
@@ -56,7 +56,7 @@ function Home() {
       </div>
       <FloatingQuotes />
       {/* ── Navigation ── */}
-      <header className="sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
+      <header className="pt-safe px-safe sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4 sm:px-10">
           <a href="/" className="flex items-center gap-3">
             <img
@@ -83,10 +83,10 @@ function Home() {
               <Link to="/signup" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
                 Start Free Trial — $19/mo after 7 days
               </Link>
-              <a href="https://buy.stripe.com/00w4gzg4weYt0Mq4ML57W02" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
+              <a href="https://buy.stripe.com/00weVdaKcbMh66K1Az57W05" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
                 Annual Plan ($169/yr)
               </a>
-              <a href="https://buy.stripe.com/4gMfZhbOg3fL52Gcfd57W00" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
+              <a href="https://buy.stripe.com/6oUbJ1aKceYtan07YX57W06" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
                 Health Audit ($49)
               </a>
             </NavDropdown>
@@ -580,7 +580,7 @@ const plans = [
     description: "A comprehensive one-time wellness assessment and report.",
     savings: null,
     featured: false,
-    url: "https://buy.stripe.com/4gMfZhbOg3fL52Gcfd57W00",
+    url: "https://buy.stripe.com/6oUbJ1aKceYtan07YX57W06",
     features: [
       "Full health assessment",
       "Personalized wellness report",
@@ -613,7 +613,7 @@ const plans = [
     description: "Our best value — a full year of personalized wellness guidance.",
     savings: "Save $59 vs. monthly",
     featured: false,
-    url: "https://buy.stripe.com/00w4gzg4weYt0Mq4ML57W02",
+    url: "https://buy.stripe.com/00weVdaKcbMh66K1Az57W05",
     features: [
       "Everything in Monthly Guidance",
       "Two months free",

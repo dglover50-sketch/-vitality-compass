@@ -1,24 +1,50 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ASSESSMENT_QUESTIONS, type LikertScore } from "~/content/implement/assessment-questions";
 import { ONBOARDING_BY_SCREEN, type OnboardingQuestion } from "~/content/implement/onboarding-questions";
 import { runFullPipeline } from "~/content/implement/scoring-algorithm";
 import type { AssessmentResult, PlanRecommendation, OnboardingData } from "~/content/implement/scoring-algorithm";
 import templates from "~/content/implement/plan-templates.json";
-
-export const Route = createFileRoute("/assessment")({
-  component: AssessmentPage,
-});
+import { saveAssessmentResult } from "~/lib/assessment-store";
 
 type Step = 1 | 2 | 3;
 
 const LIKERT_LABELS = ["", "Never", "Rarely", "Sometimes", "Often", "Always"];
 
+/**
+ * The wizard step lives in the URL (?step=2) instead of component state so the
+ * Android hardware back button walks back through the wizard instead of closing
+ * the app and throwing away the answers.
+ */
+export const Route = createFileRoute("/assessment")({
+  validateSearch: (search: Record<string, unknown>): { step?: Step } => {
+    const raw = Number(search.step);
+    return { step: raw === 2 ? 2 : raw === 3 ? 3 : 1 };
+  },
+  component: AssessmentPage,
+});
+
 function AssessmentPage() {
-  const [step, setStep] = useState<Step>(1);
+  const step: Step = Route.useSearch().step ?? 1;
+  const navigate = Route.useNavigate();
   const [onboardingAnswers, setOnboardingAnswers] = useState<Record<string, string | string[]>>({});
   const [assessmentResponses, setAssessmentResponses] = useState<Record<string, number>>({});
   const [result, setResult] = useState<{ assessment: AssessmentResult; recommendation: PlanRecommendation } | null>(null);
+
+  const goToStep = (next: Step) => {
+    void navigate({ search: { step: next } });
+  };
+
+  // A step 3 URL with no computed result (reload or forward navigation) falls
+  // back to the questions instead of rendering a blank screen.
+  const currentStep: Step = step === 3 && !result ? 2 : step;
+
+  // Each wizard screen starts at the top — the previous screen is long enough
+  // that a phone keeps its scroll position otherwise.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [step]);
+
 
   const handleOnboardingChange = (id: string, value: string | string[]) => {
     setOnboardingAnswers((prev) => ({ ...prev, [id]: value }));
@@ -69,7 +95,8 @@ function AssessmentPage() {
     }
     const pipelineResult = runFullPipeline(scores, data);
     setResult(pipelineResult);
-    setStep(3);
+    saveAssessmentResult(pipelineResult.assessment, pipelineResult.recommendation);
+    goToStep(3);
   };
 
   const getPillarScore = (pillar: string) => {
@@ -91,9 +118,9 @@ function AssessmentPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-warm-50">
+    <div className="min-h-dvh bg-warm-50 pb-safe">
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
+      <header className="pt-safe px-safe sticky top-0 z-50 border-b border-warm-200 bg-warm-50/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <Link to="/" className="flex items-center gap-2.5">
             <span className="flex size-8 items-center justify-center rounded-lg bg-teal-700 text-sm font-bold text-white shadow-sm">VC</span>
@@ -104,7 +131,7 @@ function AssessmentPage() {
               <div
                 key={s}
                 className={`size-2.5 rounded-full transition-colors ${
-                  s === step ? "bg-teal-700" : s < step ? "bg-teal-300" : "bg-warm-200"
+                  s === currentStep ? "bg-teal-700" : s < currentStep ? "bg-teal-300" : "bg-warm-200"
                 }`}
               />
             ))}
@@ -114,7 +141,7 @@ function AssessmentPage() {
 
       <div className="mx-auto max-w-2xl px-6 py-12">
         {/* ── Screen 1: Onboarding ── */}
-        {step === 1 && (
+        {currentStep === 1 && (
           <div>
             <div className="mb-8 text-center">
               <span className="inline-block rounded-full border border-warm-200 bg-white px-4 py-1 font-body text-xs font-medium text-warm-500 shadow-sm">
@@ -198,7 +225,7 @@ function AssessmentPage() {
             <button
               type="button"
               disabled={!allOnboardingAnswered()}
-              onClick={() => setStep(2)}
+              onClick={() => goToStep(2)}
               className="w-full rounded-lg bg-teal-700 py-3 font-body text-base font-semibold text-white shadow-sm transition-all hover:bg-teal-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Continue to Assessment
@@ -207,7 +234,7 @@ function AssessmentPage() {
         )}
 
         {/* ── Screen 2: Assessment Questions ── */}
-        {step === 2 && (
+        {currentStep === 2 && (
           <div>
             <div className="mb-8 text-center">
               <span className="inline-block rounded-full border border-warm-200 bg-white px-4 py-1 font-body text-xs font-medium text-warm-500 shadow-sm">
@@ -259,7 +286,7 @@ function AssessmentPage() {
             <div className="flex gap-4">
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => goToStep(1)}
                 className="flex-1 rounded-lg border border-warm-200 bg-white py-3 font-body text-base font-semibold text-warm-700 transition-all hover:border-teal-200 hover:text-teal-700"
               >
                 Back
@@ -277,7 +304,7 @@ function AssessmentPage() {
         )}
 
         {/* ── Screen 3: Results ── */}
-        {step === 3 && result && (
+        {currentStep === 3 && result && (
           <div>
             <div className="mb-8 text-center">
               <span className="inline-block rounded-full border border-warm-200 bg-white px-4 py-1 font-body text-xs font-medium text-warm-500 shadow-sm">
@@ -366,18 +393,21 @@ function AssessmentPage() {
             {/* Next Steps */}
             <div className="mb-8 flex flex-col gap-4 sm:flex-row">
               <Link
-                to="/dashboard"
+                to="/signup"
                 className="flex-1 rounded-lg bg-teal-700 py-3 text-center font-body text-base font-semibold text-white shadow-sm transition-all hover:bg-teal-600"
+              >
+                Continue to Plans
+              </Link>
+              <Link
+                to="/dashboard"
+                className="flex-1 rounded-lg border border-warm-200 bg-white py-3 text-center font-body text-base font-semibold text-warm-700 transition-all hover:border-teal-200 hover:text-teal-700"
               >
                 Go to Dashboard
               </Link>
-              <Link
-                to="/"
-                className="flex-1 rounded-lg border border-warm-200 bg-white py-3 text-center font-body text-base font-semibold text-warm-700 transition-all hover:border-teal-200 hover:text-teal-700"
-              >
-                Back to Home
-              </Link>
             </div>
+            <p className="mb-8 text-center font-body text-xs text-warm-500">
+              Your results are saved — your plan is waiting on your dashboard.
+            </p>
           </div>
         )}
       </div>
