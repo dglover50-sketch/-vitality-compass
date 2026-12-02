@@ -23,6 +23,21 @@ type Message = {
   profiles?: { display_name: string; avatar_url: string | null };
 };
 
+const REPORT_REASONS = [
+  "Spam or advertising",
+  "Harassment or hate",
+  "Unsafe health advice",
+  "Something else",
+];
+
+// Supabase reports a missing table as 42P01 (Postgres) or a PostgREST schema-cache
+// miss. Both mean the same thing here: the migration has not been applied yet.
+function isMissingTable(error: { message?: string; code?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "42P01" || error.code === "PGRST205") return true;
+  return /does not exist|schema cache|could not find the table/i.test(error.message || "");
+}
+
 function CommunityPage() {
   const [session, setSession] = useState<any>(null);
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -37,6 +52,19 @@ function CommunityPage() {
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [authError, setAuthError] = useState("");
   const [showSidebar, setShowSidebar] = useState(true);
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
+  const [blockLabels, setBlockLabels] = useState<Record<string, string>>({});
+  const [blocksError, setBlocksError] = useState("");
+  const [showBlocked, setShowBlocked] = useState(false);
+  const [blockBusyId, setBlockBusyId] = useState<string | null>(null);
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  const [reportBusyId, setReportBusyId] = useState<string | null>(null);
+  const [reportedIds, setReportedIds] = useState<string[]>([]);
+  const [reportFeedback, setReportFeedback] = useState<{
+    id: string;
+    kind: "ok" | "error";
+    text: string;
+  } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -58,6 +86,7 @@ function CommunityPage() {
   useEffect(() => {
     if (!session) return;
     loadChannels();
+    loadBlocks();
   }, [session]);
 
   useEffect(() => {
@@ -101,6 +130,123 @@ function CommunityPage() {
       .eq("channel_id", chId)
       .order("created_at", { ascending: true });
     if (data) setMessages(data);
+  };
+
+  const loadBlocks = async () => {
+    const uid = session?.user?.id;
+    if (!uid) return;
+    const { data, error } = await supabase
+      .from("blocks")
+      .select("blocked_id")
+      .eq("blocker_id", uid);
+
+    // A missing table is reported, not swallowed: the member sees why blocking
+    // does nothing yet.
+    if (error) {
+      setBlocksError(
+        isMissingTable(error)
+          ? `Blocking isn't available yet — the blocks table doesn't exist in the database (${error.message}).`
+          : `We couldn't load your blocked list: ${error.message}`,
+      );
+      return;
+    }
+
+    setBlocksError("");
+    setBlockedIds((data ?? []).map((row: any) => row.blocked_id));
+  };
+
+  const blockUser = async (msg: Message) => {
+    const uid = session?.user?.id;
+    if (!uid || blockBusyId) return;
+    if (msg.user_id === uid) return;
+
+    setBlockBusyId(msg.id);
+    const { error } = await supabase
+      .from("blocks")
+      .insert({ blocker_id: uid, blocked_id: msg.user_id });
+    setBlockBusyId(null);
+
+    // 23505 = already blocked; that is the state we want, so carry on.
+    if (error && error.code !== "23505") {
+      setBlocksError(
+        isMissingTable(error)
+          ? `That person was not blocked — the blocks table doesn't exist in the database yet (${error.message}).`
+          : `That person was not blocked: ${error.message}`,
+      );
+      return;
+    }
+
+    setBlocksError("");
+    setBlockedIds((prev) => (prev.includes(msg.user_id) ? prev : [...prev, msg.user_id]));
+    setBlockLabels((prev) => ({
+      ...prev,
+      [msg.user_id]: msg.profiles?.display_name || "Community Member",
+    }));
+  };
+
+  const unblockUser = async (blockedId: string) => {
+    const uid = session?.user?.id;
+    if (!uid) return;
+
+    const { error } = await supabase
+      .from("blocks")
+      .delete()
+      .eq("blocker_id", uid)
+      .eq("blocked_id", blockedId);
+
+    if (error) {
+      setBlocksError(
+        isMissingTable(error)
+          ? `That person was not unblocked — the blocks table doesn't exist in the database yet (${error.message}).`
+          : `That person was not unblocked: ${error.message}`,
+      );
+      return;
+    }
+
+    setBlocksError("");
+    setBlockedIds((prev) => prev.filter((id) => id !== blockedId));
+  };
+
+  const reportMessage = async (msg: Message, reason: string) => {
+    const uid = session?.user?.id;
+    if (!uid || reportBusyId) return;
+
+    setReportBusyId(msg.id);
+    const { error } = await supabase
+      .from("reports")
+      .insert({ reporter_id: uid, message_id: msg.id, reason });
+    setReportBusyId(null);
+
+    if (error) {
+      // 23505 = this member already reported this message.
+      if (error.code === "23505") {
+        setReportedIds((prev) => (prev.includes(msg.id) ? prev : [...prev, msg.id]));
+        setReportingId(null);
+        setReportFeedback({
+          id: msg.id,
+          kind: "ok",
+          text: "You've already reported this message. The team has it.",
+        });
+        return;
+      }
+
+      setReportFeedback({
+        id: msg.id,
+        kind: "error",
+        text: isMissingTable(error)
+          ? `Your report was not saved — the reports table doesn't exist in the database yet (${error.message}).`
+          : `Your report was not saved: ${error.message}`,
+      });
+      return;
+    }
+
+    setReportedIds((prev) => (prev.includes(msg.id) ? prev : [...prev, msg.id]));
+    setReportingId(null);
+    setReportFeedback({
+      id: msg.id,
+      kind: "ok",
+      text: "Thanks — your report was sent to the team.",
+    });
   };
 
   const sendMessage = async (e: React.FormEvent) => {
@@ -173,6 +319,13 @@ function CommunityPage() {
     setMessages([]);
     setChannels([]);
     setSendError("");
+    setBlockedIds([]);
+    setBlockLabels({});
+    setBlocksError("");
+    setShowBlocked(false);
+    setReportingId(null);
+    setReportedIds([]);
+    setReportFeedback(null);
   };
 
   if (loading) {
@@ -252,6 +405,8 @@ function CommunityPage() {
 
   // Chat screen
   const activeChannelData = channels.find((c) => c.slug === activeChannel);
+  // Blocking hides the person's messages for the blocker only; nothing is deleted.
+  const visibleMessages = messages.filter((m) => !blockedIds.includes(m.user_id));
 
   return (
     <div className="flex h-dvh flex-col bg-warm-50">
@@ -320,35 +475,151 @@ function CommunityPage() {
             </div>
           )}
 
+          {/* Blocked people + block errors */}
+          {blocksError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 border-b border-red-200 bg-red-50 px-6 py-2 font-body text-xs text-red-700"
+            >
+              <svg className="mt-0.5 size-4 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.34 3.94l-8.4 14.55A1.5 1.5 0 003.24 21h17.52a1.5 1.5 0 001.3-2.25L13.66 3.94a1.5 1.5 0 00-2.6 0z" />
+              </svg>
+              <span>{blocksError}</span>
+            </div>
+          )}
+          {blockedIds.length > 0 && (
+            <div className="border-b border-warm-200 bg-warm-100 px-6 py-2">
+              <button
+                onClick={() => setShowBlocked(!showBlocked)}
+                className="font-body text-xs font-medium text-warm-700 hover:text-teal-700"
+              >
+                {blockedIds.length} {blockedIds.length === 1 ? "person" : "people"} blocked — their
+                messages are hidden. {showBlocked ? "Hide list" : "Manage"}
+              </button>
+              {showBlocked && (
+                <ul className="mt-2 space-y-1">
+                  {blockedIds.map((id) => (
+                    <li key={id} className="flex items-center justify-between gap-3">
+                      <span className="font-body text-xs text-warm-700">
+                        {blockLabels[id] || "A member you blocked"}
+                      </span>
+                      <button
+                        onClick={() => unblockUser(id)}
+                        className="font-body text-xs font-semibold text-teal-700 hover:underline"
+                      >
+                        Unblock
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           {/* Messages */}
           <div className="flex-1 overflow-y-auto px-6 py-4">
-            {messages.length === 0 ? (
+            {visibleMessages.length === 0 ? (
               <div className="flex h-full items-center justify-center">
                 <div className="text-center">
                   <div className="text-4xl">{activeChannelData?.icon || "💬"}</div>
-                  <p className="mt-3 font-body text-sm text-warm-500">No messages yet. Start the conversation!</p>
+                  <p className="mt-3 font-body text-sm text-warm-500">
+                    {messages.length > 0
+                      ? "You've blocked everyone posting in this channel, so their messages are hidden."
+                      : "No messages yet. Start the conversation!"}
+                  </p>
                 </div>
               </div>
             ) : (
               <div className="space-y-4">
-                {messages.map((msg) => (
-                  <div key={msg.id} className="flex items-start gap-3">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-700">
-                      {msg.profiles?.display_name?.charAt(0).toUpperCase() || "?"}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-body text-sm font-semibold text-warm-900">
-                          {msg.profiles?.display_name || "Community Member"}
-                        </span>
-                        <span className="font-body text-xs text-warm-400">
-                          {new Date(msg.created_at).toLocaleString()}
-                        </span>
+                {visibleMessages.map((msg) => {
+                  const mine = msg.user_id === session.user.id;
+                  const reported = reportedIds.includes(msg.id);
+                  const feedback = reportFeedback?.id === msg.id ? reportFeedback : null;
+
+                  return (
+                    <div key={msg.id} className="group flex items-start gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-700">
+                        {msg.profiles?.display_name?.charAt(0).toUpperCase() || "?"}
                       </div>
-                      <p className="mt-0.5 font-body text-sm text-warm-700">{msg.content}</p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline gap-2">
+                          <span className="font-body text-sm font-semibold text-warm-900">
+                            {msg.profiles?.display_name || "Community Member"}
+                          </span>
+                          <span className="font-body text-xs text-warm-400">
+                            {new Date(msg.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 font-body text-sm text-warm-700">{msg.content}</p>
+
+                        {/* Report / Block — always visible on touch, on hover on desktop */}
+                        {!mine && (
+                          <div className="mt-1 flex items-center gap-3 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                            {reported ? (
+                              <span className="font-body text-xs text-warm-400">Reported</span>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setReportingId(reportingId === msg.id ? null : msg.id);
+                                  setReportFeedback(null);
+                                }}
+                                className="font-body text-xs text-warm-500 hover:text-teal-700 hover:underline"
+                              >
+                                Report
+                              </button>
+                            )}
+                            <button
+                              onClick={() => blockUser(msg)}
+                              disabled={blockBusyId === msg.id}
+                              className="font-body text-xs text-warm-500 hover:text-red-600 hover:underline disabled:opacity-50"
+                            >
+                              {blockBusyId === msg.id ? "Blocking…" : "Block"}
+                            </button>
+                          </div>
+                        )}
+
+                        {reportingId === msg.id && (
+                          <div className="mt-2 rounded-lg border border-warm-200 bg-white p-3">
+                            <p className="font-body text-xs font-medium text-warm-900">
+                              Why are you reporting this message?
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {REPORT_REASONS.map((reason) => (
+                                <button
+                                  key={reason}
+                                  onClick={() => reportMessage(msg, reason)}
+                                  disabled={reportBusyId === msg.id}
+                                  className="rounded-full border border-warm-200 px-3 py-1 font-body text-xs text-warm-700 hover:border-teal-500 hover:text-teal-700 disabled:opacity-50"
+                                >
+                                  {reason}
+                                </button>
+                              ))}
+                              <button
+                                onClick={() => setReportingId(null)}
+                                className="rounded-full px-3 py-1 font-body text-xs text-warm-500 hover:text-warm-700 hover:underline"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {feedback && (
+                          <div
+                            role={feedback.kind === "error" ? "alert" : "status"}
+                            className={
+                              feedback.kind === "error"
+                                ? "mt-2 rounded-lg bg-red-50 p-2 font-body text-xs text-red-700"
+                                : "mt-2 rounded-lg bg-teal-50 p-2 font-body text-xs text-teal-700"
+                            }
+                          >
+                            {feedback.text}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 <div ref={messagesEndRef} />
               </div>
             )}
