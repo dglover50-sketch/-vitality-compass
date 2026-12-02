@@ -500,6 +500,12 @@ function Home() {
             <Link to="/privacy" className="transition-colors hover:text-white">
               Privacy
             </Link>
+            <Link
+              to="/delete-account"
+              className="transition-colors hover:text-white"
+            >
+              Delete Account
+            </Link>
             <a href="#features" className="transition-colors hover:text-white">
               Features
             </a>

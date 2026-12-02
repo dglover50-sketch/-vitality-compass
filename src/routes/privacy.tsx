@@ -204,7 +204,14 @@ function PrivacyPolicy() {
                 <strong>Correct</strong> anything inaccurate.
               </li>
               <li>
-                <strong>Delete</strong> your account, messages and feedback.
+                <strong>Delete</strong> your account, messages and feedback —{" "}
+                <Link
+                  to="/delete-account"
+                  className="text-teal-700 underline hover:text-teal-800"
+                >
+                  see how account deletion works
+                </Link>
+                .
               </li>
             </ul>
             <p className="mt-3">
@@ -216,7 +223,15 @@ function PrivacyPolicy() {
                 vitality-compass-7c76c916@ctomail.io
               </a>
               . There is no delete button inside the app or site yet, so email is
-              the way to reach us. We'll respond within 30 days.
+              the way to reach us — our{" "}
+              <Link
+                to="/delete-account"
+                className="text-teal-700 underline hover:text-teal-800"
+              >
+                Delete Your Account
+              </Link>{" "}
+              page explains exactly what gets removed. We'll respond within 30
+              days.
             </p>
           </section>
 
