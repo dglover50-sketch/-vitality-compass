@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { useEffect } from "react";
 import appCss from "~/styles/app.css?url";
 import AmbientPlayer from "~/components/AmbientPlayer";
+import AgeGate from "~/components/AgeGate";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -115,6 +116,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
+        <AgeGate />
         <AmbientPlayer />
         <Scripts />
       </body>

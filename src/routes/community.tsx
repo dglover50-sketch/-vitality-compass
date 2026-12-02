@@ -30,6 +30,8 @@ function CommunityPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
@@ -38,10 +40,13 @@ function CommunityPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      setSession(s);
-      setLoading(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session: s } }) => setSession(s))
+      .catch(() =>
+        setAuthError("We couldn't check your sign-in. Reload the page to try again."),
+      )
+      .finally(() => setLoading(false));
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
@@ -63,7 +68,9 @@ function CommunityPage() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `channel_id=eq.${getChannelId()}` },
         (payload: any) => {
-          setMessages((prev) => [...prev, payload.new]);
+          setMessages((prev) =>
+            prev.some((m) => m.id === payload.new.id) ? prev : [...prev, payload.new],
+          );
         }
       )
       .subscribe();
@@ -98,16 +105,35 @@ function CommunityPage() {
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim() || !session) return;
-    const chId = getChannelId();
-    if (!chId) return;
+    const content = newMessage.trim();
+    if (!content || !session || sending) return;
 
-    await supabase.from("messages").insert({
+    const chId = getChannelId();
+    if (!chId) {
+      setSendError("That channel isn't ready yet. Pick a channel and try again.");
+      return;
+    }
+
+    setSendError("");
+    setSending(true);
+    const { error } = await supabase.from("messages").insert({
       channel_id: chId,
       user_id: session.user.id,
-      content: newMessage.trim(),
+      content,
     });
+    setSending(false);
+
+    // A failed insert must never look like a sent message: keep the text in the
+    // box and say plainly that it did not post.
+    if (error) {
+      setSendError(
+        `Your message was not posted: ${error.message}. Your text is still in the box — try again.`,
+      );
+      return;
+    }
+
     setNewMessage("");
+    await loadMessages();
   };
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -144,10 +170,13 @@ function CommunityPage() {
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     setSession(null);
+    setMessages([]);
+    setChannels([]);
+    setSendError("");
   };
 
   if (loading) {
-    return <div className="flex min-h-dvh items-center justify-center bg-warm-50"><div className="font-heading text-lg text-warm-700">Loading...</div></div>;
+    return <div className="flex min-h-dvh items-center justify-center bg-warm-50"><div className="font-heading text-lg text-warm-700">Checking your sign-in…</div></div>;
   }
 
   // Auth screen
@@ -161,8 +190,13 @@ function CommunityPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 8.511c.884.284 1.5 1.128 1.5 2.097v4.286c0 1.136-.847 2.1-1.98 2.193-.34.027-.68.052-1.02.072v3.091l-3-3c-1.354 0-2.694-.055-4.02-.163a2.115 2.115 0 01-.825-.242m9.345-8.334a2.126 2.126 0 00-.476-.095 48.64 48.64 0 00-8.048 0c-1.131.094-1.976 1.057-1.976 2.192v4.286c0 .837.46 1.58 1.155 1.951m9.345-8.334V6.637c0-1.621-1.152-3.026-2.76-3.235A48.455 48.455 0 0011.25 3c-2.115 0-4.198.137-6.24.402-1.608.209-2.76 1.614-2.76 3.235v6.226c0 1.621 1.152 3.026 2.76 3.235.577.075 1.157.14 1.74.194V21l4.155-4.155" />
               </svg>
             </div>
-            <h1 className="mt-4 font-heading text-2xl font-bold text-warm-900">Community Chat</h1>
-            <p className="mt-2 font-body text-sm text-warm-700">Sign in to connect with your wellness community</p>
+            <h1 className="mt-4 font-heading text-2xl font-bold text-warm-900">
+              Sign in to join the community
+            </h1>
+            <p className="mt-2 font-body text-sm text-warm-700">
+              The community chat is for members. Sign in with your email and password to
+              read the channels and post — nothing in the chat is visible until you do.
+            </p>
           </div>
 
           <form onSubmit={handleAuth} className="mt-8 space-y-4">
@@ -322,6 +356,17 @@ function CommunityPage() {
 
           {/* Message Composer */}
           <div className="border-t border-warm-200 bg-white px-6 py-4">
+            {sendError && (
+              <div
+                role="alert"
+                className="mb-3 flex items-start gap-2 rounded-lg bg-red-50 p-3 font-body text-sm text-red-700"
+              >
+                <svg className="mt-0.5 size-4 shrink-0" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM10.34 3.94l-8.4 14.55A1.5 1.5 0 003.24 21h17.52a1.5 1.5 0 001.3-2.25L13.66 3.94a1.5 1.5 0 00-2.6 0z" />
+                </svg>
+                <span>{sendError}</span>
+              </div>
+            )}
             <form onSubmit={sendMessage} className="flex gap-3">
               <input
                 type="text"
@@ -332,10 +377,10 @@ function CommunityPage() {
               />
               <button
                 type="submit"
-                disabled={!newMessage.trim()}
+                disabled={!newMessage.trim() || sending}
                 className="rounded-lg bg-teal-700 px-6 py-2.5 font-body text-sm font-semibold text-white shadow-sm hover:bg-teal-600 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Send
+                {sending ? "Sending…" : "Send"}
               </button>
             </form>
           </div>
