@@ -17,7 +17,7 @@ const PAYMENT_LINKS = [
     name: "Monthly Guidance",
     price: "$19",
     period: "/month",
-    description: "Ongoing personalized wellness guidance with weekly check-ins.",
+    description: "Ongoing personalized wellness guidance built around your assessment.",
     url: "https://buy.stripe.com/8x2bJ16tW6rXan05QP57W04",
     featured: true,
   },

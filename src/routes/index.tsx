@@ -98,7 +98,7 @@ function Home() {
               ) : (
                 <>
                   <Link to="/signup" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
-                    Start Free Trial — $19/mo after 7 days
+                    Monthly Guidance ($19/mo)
                   </Link>
                   <a href="https://buy.stripe.com/00weVdaKcbMh66K1Az57W05" target="_blank" rel="noopener noreferrer" className="block rounded-lg px-4 py-2 font-body text-sm text-warm-700 transition-colors hover:bg-teal-50 hover:text-teal-700">
                     Annual Plan ($169/yr)
@@ -591,9 +591,9 @@ const steps = [
       "Receive a personalized wellness plan across all four pillars — nutrition, movement, sleep, and mindset — built for your life.",
   },
   {
-    title: "Check In & Evolve",
+    title: "Join the Community",
     description:
-      "Weekly check-ins help us adjust your plan as you progress. Your compass adapts to keep you moving forward.",
+      "Our community chat is there when you want to ask a question, compare notes, or see how other members are getting on.",
   },
 ];
 
@@ -618,18 +618,17 @@ const plans = [
     name: "Monthly Guidance",
     price: 19,
     period: "/month",
-    description: "7-day free trial, then $19/mo. Cancel anytime.",
+    description: "Ongoing personalized wellness guidance. Cancel anytime.",
     savings: null,
     featured: true,
     url: "/signup",
     features: [
-      "7-day free trial — no charge today",
       "Everything in Health Audit",
-      "Weekly check-ins & plan adjustments",
-      "Unlimited plan updates",
-      "Priority support",
+      "Your personalized plan across all four pillars",
+      "Community chat access",
+      "Cancel anytime",
     ],
-    cta: "Start Free Trial",
+    cta: "Get Monthly Guidance",
   },
   {
     name: "Annual Commitment",
@@ -642,8 +641,6 @@ const plans = [
     features: [
       "Everything in Monthly Guidance",
       "Two months free",
-      "Quarterly deep-dive review",
-      "Exclusive community access",
     ],
     cta: "Go Annual",
   },
