@@ -105,7 +105,7 @@ function CommunityPage() {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [session, activeChannel]);
+  }, [session, activeChannel, channels]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
