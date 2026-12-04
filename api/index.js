@@ -9,10 +9,14 @@ export default async function (req, res) {
     if (value) headers.set(key, Array.isArray(value) ? value.join(", ") : value);
   }
 
+  const hasBody = req.method !== "GET" && req.method !== "HEAD";
   const webReq = new Request(url, {
     method: req.method,
     headers,
-    body: req.method !== "GET" && req.method !== "HEAD" ? req : undefined,
+    body: hasBody ? req : undefined,
+    // Node's undici refuses a streamed body without duplex: "half", which made
+    // every POST to the deployed site fail with FUNCTION_INVOCATION_FAILED.
+    ...(hasBody ? { duplex: "half" } : {}),
   });
 
   const response = await handler.fetch(webReq);
