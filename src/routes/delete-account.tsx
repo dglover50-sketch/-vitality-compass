@@ -50,19 +50,50 @@ function DeleteAccount() {
               account.
             </p>
             <p className="mt-3">
-              There is no delete button inside the app or the website yet, so
-              deletion is done by email. We do every request by hand.
+              You can delete your account yourself, in the app or on the website —
+              no email needed, and it happens immediately.
+            </p>
+          </section>
+
+          {/* Delete it yourself */}
+          <section className="rounded-2xl border border-teal-200 bg-teal-50 p-6">
+            <h2 className="font-heading text-xl font-semibold text-teal-900">
+              Delete your account yourself
+            </h2>
+            <p className="mt-3 text-warm-700">
+              Sign in to your account, open your dashboard, and use{" "}
+              <strong>Delete my account</strong> in the{" "}
+              <strong>Account &amp; data</strong> section at the bottom. You will
+              be shown exactly what gets removed before you confirm, and you are
+              signed out as soon as the account is gone.
+            </p>
+            <Link
+              to="/dashboard"
+              hash="delete-account"
+              className="mt-5 inline-block rounded-lg bg-teal-700 px-6 py-3 font-body text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-600"
+            >
+              Go to your dashboard
+            </Link>
+            <p className="mt-4 text-sm text-warm-600">
+              Not signed in? Sign in on the{" "}
+              <Link
+                to="/community"
+                className="text-teal-700 underline hover:text-teal-800"
+              >
+                Community
+              </Link>{" "}
+              page first — it is the same account.
             </p>
           </section>
 
           {/* How to request */}
           <section className="rounded-2xl border border-warm-200 bg-white p-6">
             <h2 className="font-heading text-xl font-semibold text-warm-900">
-              How to request deletion
+              Can&rsquo;t sign in? Request deletion by email
             </h2>
             <p className="mt-3">
-              Email us from the address you signed up with, and put{" "}
-              <strong>&ldquo;Account deletion request&rdquo;</strong> in the
+              If you cannot sign in, email us from the address you signed up with,
+              and put <strong>&ldquo;Account deletion request&rdquo;</strong> in the
               subject line so it isn&rsquo;t missed. The button below opens that
               email with the subject already filled in:
             </p>

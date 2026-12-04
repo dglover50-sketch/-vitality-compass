@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { loadAssessmentResult, type StoredAssessment } from "~/lib/assessment-store";
 import { useIsNativeShell } from "~/lib/platform";
+import { DeleteAccountCard } from "~/components/DeleteAccountCard";
 
 export const Route = createFileRoute("/dashboard")({
   component: DashboardPage,
@@ -369,6 +370,10 @@ function DashboardPage() {
               </p>
             </div>
           </div>
+        </div>
+        {/* Account & data — the member's own deletion control */}
+        <div className="mt-12">
+          <DeleteAccountCard />
         </div>
       </div>
 
