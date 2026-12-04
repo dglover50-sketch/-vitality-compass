@@ -307,6 +307,16 @@ function CommunityPage() {
           password: authPassword,
         });
         if (error) throw error;
+        // Members who confirmed their email after signing up have no profile row
+        // yet (the signup path runs with no session then), and messages.user_id
+        // requires one. Make sure it exists before they try to post.
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from("profiles").upsert({
+            id: user.id,
+            display_name: authEmail.split("@")[0],
+          });
+        }
       }
     } catch (err: any) {
       setAuthError(err.message);
